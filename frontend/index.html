@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart-IoT-System Dashboard</title>
+<link rel="stylesheet" href="style.css">
+
+<!-- Chart.js & GaugeJS -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gaugeJS/dist/gauge.min.js"></script>
+</head>
+
+<body>
+
+<!-- LOGIN / SIGNUP -->
+<div id="loginContainer">
+    <div class="login-card">
+        <h2 class="neon" id="loginTitle">🔐 Login</h2>
+        
+        <!-- LOGIN FORM -->
+        <div id="loginForm">
+            <div class="login-form">
+                <input id="luser" placeholder="Username" type="text">
+                <input id="lpass" placeholder="Password" type="password">
+                <div class="login-buttons">
+                    <button onclick="login()">Login</button>
+                    <button onclick="toggleForms()">Sign Up</button>
+                </div>
+            </div>
+            <div class="login-toggle" onclick="toggleForms()">Don't have an account? Sign up</div>
+        </div>
+
+        <!-- SIGNUP FORM -->
+        <div id="signupForm">
+            <div class="login-form">
+                <input id="suser" placeholder="Username" type="text">
+                <input id="spass" placeholder="Password" type="password">
+                <input id="spass2" placeholder="Confirm Password" type="password">
+                <div class="login-buttons">
+                    <button onclick="signup()">Register</button>
+                    <button onclick="toggleForms()">Back</button>
+                </div>
+            </div>
+            <div class="login-toggle" onclick="toggleForms()">Already have an account? Login</div>
+        </div>
+
+        <div id="loginMsg"></div>
+    </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard">
+
+<header>
+    <div>
+        <h1 class="neon">🛡️ Smart-IoT-System</h1>
+        <p>AI-powered environmental dashboard with live sensor intelligence</p>
+    </div>
+    <nav class="main-nav">
+        <button onclick="showPage('dashboard')" class="nav-btn active" id="nav-dashboard">📊 Dashboard</button>
+        <button onclick="showPage('channels')" class="nav-btn" id="nav-channels">📡 Channels</button>
+        <button onclick="showPage('analytics')" class="nav-btn" id="nav-analytics">📈 Analytics</button>
+        <button onclick="showPage('tutorials')" class="nav-btn" id="nav-tutorials">📚 Tutorials</button>
+        <button onclick="showPage('simulator')" class="nav-btn" id="nav-simulator">🎮 Simulator</button>
+        <button onclick="showPage('projects')" class="nav-btn" id="nav-projects">🚀 Projects</button>
+        <button onclick="showPage('forum')" class="nav-btn" id="nav-forum">💬 Forum</button>
+        <button onclick="showPage('api')" class="nav-btn" id="nav-api">🔗 API</button>
+    </nav>
+    <div class="controls">
+        <button id="connectBtn" type="button">🔌 Connect Pico</button>
+        <button id="themeBtn" type="button">🌗 Theme</button>
+        <input id="deviceIdInput" class="dashboard-input short" placeholder="Device ID" type="text" />
+        <button onclick="startNetworkDevice()">🌐 Use Network</button>
+        <button onclick="stopNetworkDevice()">🛑 Stop Network</button>
+        <button onclick="toggleSensorModal()">⚙ Select Sensors</button>
+        <button onclick="toggleDataHistory()">📜 View Data History</button>
+        <button onclick="toggleChannelManager()">📡 Manage Channels</button>
+        <button onclick="toggleAlertManager()">🚨 Alerts</button>
+        <button onclick="exportData()">📥 Export Data</button>
+        <button onclick="logout()">🚪 Logout</button>
+        <span id="statusBadge" class="status-badge">
+            <strong>Status:</strong> Disconnected
+        </span>
+        <span id="dataSourceBadge" class="status-badge">
+            <strong>Source:</strong> None
+        </span>
+    </div>
+    <div class="top-mini-row">
+        <button id="ledStatusButton" class="mini-pill led-pill" type="button">LED: <span id="ledStatus">--</span></button>
+        <button id="aiToggleBtn" class="mini-pill ai-pill" type="button" aria-label="Open AI Assistant">🤖</button>
+        <button id="smsToggleBtn" class="mini-pill sms-pill" type="button" aria-label="Open SMS alert panel">SMS Alerts</button>
+    </div>
+</header>
+
+<div id="topPanelModal" class="customize-modal assistant-modal hidden">
+    <div class="customize-modal-content card">
+        <button class="close-modal" onclick="closeTopPanel()" aria-label="Close panel">×</button>
+
+        <div id="aiPanelModal" class="panel-section hidden">
+            <h3>AI Assistant</h3>
+            <div class="ai-icon">🤖</div>
+            <div id="aiText" class="ai-text">Ask me any IoT problem and I will help resolve it.</div>
+            <div class="assistant-chat">
+                <div id="chatMessages" class="chat-messages">
+                    <div class="chat-bubble bot">Hello! I can help with device connection, sensor alerts, network issues, and troubleshooting. Ask me a problem.</div>
+                </div>
+                <div class="chat-input-row">
+                    <input id="chatInput" class="dashboard-input chat-input" placeholder="Type your problem here..." type="text" aria-label="Ask AI Assistant" />
+                    <button id="chatSendBtn" type="button" class="secondary">Ask AI</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="ledPanelModal" class="panel-section hidden">
+            <h3>LED Colors</h3>
+            <p class="card-subtitle">Choose a LED color from the list below.</p>
+            <div id="ledColorGrid" class="led-grid"></div>
+            <div id="ledSelectionStatus" class="status-note">Selected color: <strong id="selectedLedColorLabel"></strong></div>
+        </div>
+
+        <div id="smsPanelModal" class="panel-section hidden">
+            <h3>📥 SMS Alert Numbers</h3>
+            <p class="card-subtitle">Manage your SMS alert recipients and keep notification delivery clean.</p>
+            <label for="smsNumber" class="input-label">Indian SMS alert number (max 3)</label>
+            <input id="smsNumber" class="dashboard-input" placeholder="+91 9876543210" type="tel" />
+            <div class="action-group">
+                <button onclick="saveSmsNumber()">💾 Save Number</button>
+                <button onclick="clearSmsNumbers()" class="secondary">🗑 Remove All</button>
+            </div>
+            <div id="savedNumbersArea" class="saved-numbers-list"></div>
+            <div id="smsStatus" class="status-note"></div>
+        </div>
+    </div>
+</div>
+
+<div class="container" id="sensorCards"></div>
+
+<div class="container" id="sensorCharts"></div>
+
+
+<div id="customizeModal" class="customize-modal hidden">
+    <div class="customize-modal-content card">
+        <button class="close-modal" onclick="toggleSensorModal()" aria-label="Close sensor selection" title="Close sensor selection">×</button>
+        <h3>🔧 Select Sensors</h3>
+        <p class="note-text">Choose the sensors you want to monitor and save your custom layout. Add any new sensor too from below.</p>
+        <div id="sensorSelector" class="sensor-selector"></div>
+        <div class="ai-suggestion-section">
+            <button onclick="applyAISuggestions()" class="full-width-btn gradient-btn">🤖 AI Suggest Sensors</button>
+            <p class="note-text note-text-tight">AI will analyze your data and suggest relevant sensors to add.</p>
+        </div>
+        <div class="custom-sensor-form">
+            <h4>Add Custom Sensor</h4>
+            <div class="custom-sensor-fields">
+                <input id="customSensorName" class="dashboard-input" placeholder="Sensor Name" type="text" />
+                <input id="customSensorId" class="dashboard-input" placeholder="Sensor ID (no spaces)" type="text" />
+                <input id="customSensorUnit" class="dashboard-input" placeholder="Unit (e.g. °C, ppm)" type="text" />
+                <label for="customSensorType">Sensor type</label>
+                <select id="customSensorType" class="dashboard-input">
+                    <option value="gauge">Gauge</option>
+                    <option value="line">Trend</option>
+                </select>
+            </div>
+            <button onclick="addCustomSensor()" class="full-width-btn">Add Custom Sensor</button>
+        </div>
+        <button onclick="saveSensorSelection()" class="full-width-btn">Save sensor layout</button>
+        <button onclick="resetSensorSelection()" class="full-width-btn">Reset defaults</button>
+        <div id="selectedSensorSummary" class="note-text selected-summary"></div>
+    </div>
+</div>
+
+<!-- TUTORIALS PAGE -->
+<div id="tutorialsPage">
+    <header>
+        <h1>📚 IoT & ECE Tutorials</h1>
+        <button onclick="showPage('dashboard')">⬅ Back to Dashboard</button>
+    </header>
+    <div class="container">
+        <div class="card tutorial-card">
+            <h3>🔌 Arduino Uno Setup</h3>
+            <p>Learn to connect Arduino Uno with DHT11, MQ-135 sensors and send data to this platform.</p>
+            <button onclick="showTutorial('arduino')">View Tutorial</button>
+        </div>
+        <div class="card tutorial-card">
+            <h3>📶 ESP8266 Wi-Fi Module</h3>
+            <p>Setup ESP8266 for wireless data transmission to backend API.</p>
+            <button onclick="showTutorial('esp8266')">View Tutorial</button>
+        </div>
+        <div class="card tutorial-card">
+            <h3>🖥️ Raspberry Pi GPIO</h3>
+            <p>Use Raspberry Pi with Python to read sensors and upload data.</p>
+            <button onclick="showTutorial('raspberry')">View Tutorial</button>
+        </div>
+        <div class="card tutorial-card">
+            <h3>🤖 AI & ML in IoT</h3>
+            <p>Understand how AI analyzes sensor data for predictions and alerts.</p>
+            <button onclick="showTutorial('ai')">View Tutorial</button>
+        </div>
+    </div>
+</div>
+
+<!-- SIMULATOR PAGE -->
+<div id="simulatorPage">
+    <header>
+        <h1>🎮 Sensor Simulator</h1>
+        <button onclick="showPage('dashboard')">⬅ Back to Dashboard</button>
+    </header>
+    <div class="container">
+        <div class="card">
+            <h3>Virtual Sensor Controls</h3>
+            <p>Simulate sensor readings without hardware. Great for testing and learning!</p>
+            <div class="simulator-controls">
+                <label>Temperature: <input id="simTemp" type="range" min="0" max="50" value="25"> <span id="simTempVal">25°C</span></label>
+                <label>Humidity: <input id="simHum" type="range" min="0" max="100" value="60"> <span id="simHumVal">60%</span></label>
+                <label>Gas: <input id="simGas" type="range" min="0" max="5000" value="500"> <span id="simGasVal">500 PPM</span></label>
+                <button onclick="startSimulation()" class="full-width-btn">▶ Start Simulation</button>
+                <button onclick="stopSimulation()" class="full-width-btn">⏹ Stop Simulation</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- PROJECTS PAGE -->
+<div id="projectsPage">
+    <header>
+        <h1>🚀 IoT Project Templates</h1>
+        <button onclick="showPage('dashboard')">⬅ Back to Dashboard</button>
+    </header>
+    <div class="container">
+        <div class="card project-card">
+            <h3>🏠 Smart Home Monitor</h3>
+            <p>Temperature, humidity, gas monitoring with SMS alerts.</p>
+            <button onclick="loadProject('smart_home')">Load Template</button>
+        </div>
+        <div class="card project-card">
+            <h3>🌱 Agriculture Sensor</h3>
+            <p>Soil moisture, temperature, light sensors for farming.</p>
+            <button onclick="loadProject('agriculture')">Load Template</button>
+        </div>
+        <div class="card project-card">
+            <h3>🏭 Industrial Monitor</h3>
+            <p>Vibration, sound, pressure sensors for factory monitoring.</p>
+            <button onclick="loadProject('industrial')">Load Template</button>
+        </div>
+    </div>
+</div>
+
+<!-- FORUM PAGE -->
+<div id="forumPage">
+    <header>
+        <h1>💬 Community Forum</h1>
+        <button onclick="showPage('dashboard')">⬅ Back to Dashboard</button>
+    </header>
+    <div class="container">
+        <div class="card forum-card">
+            <h3>Recent Discussions</h3>
+            <div id="forumPosts">
+                <div class="forum-post">
+                    <strong>Arduino Serial Connection Issue</strong>
+                    <p>Having trouble connecting Arduino Uno... any tips?</p>
+                    <small>Posted by User123 • 2 hours ago</small>
+                </div>
+                <div class="forum-post">
+                    <strong>ESP8266 Wi-Fi Setup</strong>
+                    <p>Guide for setting up ESP8266 with this platform.</p>
+                    <small>Posted by IoT_Student • 1 day ago</small>
+                </div>
+            </div>
+            <button onclick="postToForum()" class="full-width-btn">💬 Post New Topic</button>
+        </div>
+    </div>
+</div>
+
+<!-- CHANNELS PAGE -->
+<div id="channelsPage">
+    <header>
+        <h1>📡 Channel Management</h1>
+        <button onclick="showPage('dashboard')">⬅ Back to Dashboard</button>
+    </header>
+    <div class="container">
+        <div class="card">
+            <h3>📊 My Channels</h3>
+            <div id="channelsList">
+                <div class="channel-item">
+                    <h4>Main Environmental Monitor</h4>
+                    <p>Private channel for home environment monitoring</p>
+                    <div class="channel-stats">
+                        <span>📈 1,247 entries</span>
+                        <span>🔄 Updated 5 min ago</span>
+                        <span>🔒 Private</span>
+                    </div>
+                    <div class="channel-actions">
+                        <button onclick="viewChannel('main')">👁 View</button>
+                        <button onclick="editChannel('main')">✏ Edit</button>
+                        <button onclick="shareChannel('main')">📤 Share</button>
+                    </div>
+                </div>
+            </div>
+            <button onclick="createNewChannel()" class="full-width-btn">➕ Create New Channel</button>
+        </div>
+
+        <div class="card">
+            <h3>📡 ThingSpeak Channel Actions</h3>
+            <p>Send live sensor updates to your channel and preview the latest feed entries.</p>
+            <div class="channel-actions">
+                <select id="channelActionSelect" title="Select ThingSpeak channel" onchange="updateSelectedChannelInfo()"></select>
+                <button onclick="pushLatestDataToChannel()">📤 Send Latest Data</button>
+                <button onclick="viewSelectedChannelDetails()">👁 View Details</button>
+                <button onclick="exportSelectedChannelCsv()">📥 Export CSV</button>
+            </div>
+            <div id="selectedChannelSummary" class="channel-stats channel-summary"></div>
+        </div>
+
+        <div class="card">
+            <h3>🌐 Public Channels</h3>
+            <div id="publicChannelsList">
+                <div class="channel-item public">
+                    <h4>City Weather Station</h4>
+                    <p>Public weather data from downtown sensors</p>
+                    <div class="channel-stats">
+                        <span>📈 45,231 entries</span>
+                        <span>🔄 Live</span>
+                        <span>🌍 Public</span>
+                    </div>
+                    <div class="channel-actions">
+                        <button onclick="subscribeToChannel('weather')">⭐ Subscribe</button>
+                        <button onclick="viewPublicChannel('weather')">👁 View Data</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ANALYTICS PAGE -->
+<div id="analyticsPage">
+    <header>
+        <h1>📈 Advanced Analytics</h1>
+        <button onclick="showPage('dashboard')">⬅ Back to Dashboard</button>
+    </header>
+    <div class="container">
+        <div class="card">
+            <h3>📊 Statistical Analysis</h3>
+            <div class="analytics-controls">
+                <label for="analyticsSensor">Metric</label>
+                <select id="analyticsSensor">
+                    <option value="temperature">Temperature</option>
+                    <option value="humidity">Humidity</option>
+                    <option value="gas">Gas Level</option>
+                </select>
+                <label for="analyticsPeriod">Period</label>
+                <select id="analyticsPeriod">
+                    <option value="1h">Last Hour</option>
+                    <option value="24h">Last 24 Hours</option>
+                    <option value="7d">Last 7 Days</option>
+                    <option value="30d">Last 30 Days</option>
+                </select>
+                <button onclick="runStatisticalAnalysis()">📊 Analyze</button>
+            </div>
+            <div id="statsResults" class="analytics-results">
+                <div class="stat-item">
+                    <strong>Mean:</strong> <span id="statMean">--</span>
+                </div>
+                <div class="stat-item">
+                    <strong>Median:</strong> <span id="statMedian">--</span>
+                </div>
+                <div class="stat-item">
+                    <strong>Std Dev:</strong> <span id="statStdDev">--</span>
+                </div>
+                <div class="stat-item">
+                    <strong>Min/Max:</strong> <span id="statMinMax">--</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>🔮 AI Predictions</h3>
+            <div class="prediction-controls">
+                <label for="predictionSensor">Prediction metric</label>
+                <select id="predictionSensor">
+                    <option value="temperature">Temperature Trend</option>
+                    <option value="humidity">Humidity Forecast</option>
+                    <option value="gas">Gas Level Prediction</option>
+                </select>
+                <label for="predictionHours">Forecast range</label>
+                <select id="predictionHours">
+                    <option value="1">Next 1 Hour</option>
+                    <option value="6">Next 6 Hours</option>
+                    <option value="24">Next 24 Hours</option>
+                </select>
+                <button onclick="runPrediction()">🔮 Predict</button>
+            </div>
+            <div id="predictionResults" class="prediction-results">
+                <canvas id="predictionChart" width="400" height="200"></canvas>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>📉 Data Correlations</h3>
+            <div class="correlation-controls">
+                <button onclick="analyzeCorrelations()">🔗 Find Correlations</button>
+            </div>
+            <div id="correlationResults" class="correlation-results">
+                <div class="correlation-item">
+                    <strong>Temperature ↔ Humidity:</strong> <span id="tempHumCorr">--</span>
+                </div>
+                <div class="correlation-item">
+                    <strong>Gas ↔ Temperature:</strong> <span id="gasTempCorr">--</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- API PAGE -->
+<div id="apiPage">
+    <header>
+        <h1>🔗 API Management</h1>
+        <button onclick="showPage('dashboard')">⬅ Back to Dashboard</button>
+    </header>
+    <div class="container">
+        <div class="card">
+            <h3>🔑 API Keys</h3>
+            <div class="api-keys">
+                <div class="api-key-item">
+                    <strong>Write API Key:</strong>
+                    <code id="writeApiKey">ABC123DEF456GHI789</code>
+                    <button onclick="regenerateApiKey('write')">🔄 Regenerate</button>
+                </div>
+                <div class="api-key-item">
+                    <strong>Read API Key:</strong>
+                    <code id="readApiKey">XYZ789UVW456RST123</code>
+                    <button onclick="regenerateApiKey('read')">🔄 Regenerate</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>📌 Select Channel</h3>
+            <p>Choose which ThingSpeak-compatible channel should be active for API documentation and key regeneration.</p>
+            <div class="analytics-controls no-bottom-margin">
+                <select id="apiChannelSelect" title="Select active API channel" onchange="selectApiChannel()"></select>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>�📡 REST API Endpoints</h3>
+            <div class="api-endpoints">
+                <div class="endpoint-item">
+                    <strong>POST /update</strong>
+                    <code id="endpointUpdate">curl -X POST https://api.smart-iot.com/update -d "api_key=WRITE_KEY&field1=25.5&field2=60.2"</code>
+                    <p>Send sensor data to your channel</p>
+                </div>
+                <div class="endpoint-item">
+                    <strong>GET /channels/{channel_id}/feeds.json</strong>
+                    <code id="endpointJson">curl "https://api.smart-iot.com/channels/123/feeds.json?api_key=READ_KEY"</code>
+                    <p>Retrieve channel data in JSON format</p>
+                </div>
+                <div class="endpoint-item">
+                    <strong>GET /channels/{channel_id}/feeds.csv</strong>
+                    <code id="endpointCsv">curl "https://api.smart-iot.com/channels/123/feeds.csv?api_key=READ_KEY"</code>
+                    <p>Export channel data as CSV</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>📱 MQTT Integration</h3>
+            <div class="mqtt-settings">
+                <div class="mqtt-item">
+                    <strong>Broker:</strong> <code>mqtt.smart-iot.com</code>
+                </div>
+                <div class="mqtt-item">
+                    <strong>Port:</strong> <code>1883</code> (or <code>8883</code> for SSL)
+                </div>
+                <div class="mqtt-item">
+                    <strong>Topic:</strong> <code>channels/{channel_id}/publish/{write_api_key}</code>
+                </div>
+                <div class="mqtt-example">
+                    <strong>Example MQTT Message:</strong>
+                    <code>{"field1": "25.5", "field2": "60.2", "status": "OK"}</code>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>🔌 Hardware Integrations</h3>
+            <div class="hardware-integrations">
+                <div class="integration-item">
+                    <h4>Arduino</h4>
+                    <p>Send data from Arduino using HTTP or MQTT</p>
+                    <button onclick="showArduinoCode()">📄 View Code</button>
+                </div>
+                <div class="integration-item">
+                    <h4>ESP8266/ESP32</h4>
+                    <p>Wi-Fi enabled microcontrollers</p>
+                    <button onclick="showESPCode()">📄 View Code</button>
+                </div>
+                <div class="integration-item">
+                    <h4>Raspberry Pi</h4>
+                    <p>Python-based data collection</p>
+                    <button onclick="showRaspberryCode()">📄 View Code</button>
+                </div>
+                <div class="integration-item">
+                    <h4>Particle Devices</h4>
+                    <p>Cloud-connected IoT hardware</p>
+                    <button onclick="showParticleCode()">📄 View Code</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<button id="assistantBubbleBtn" class="assistant-bubble" aria-label="Open AI Assistant">🤖</button>
+<script src="app.js"></script>
+
+</body>
+</html>
